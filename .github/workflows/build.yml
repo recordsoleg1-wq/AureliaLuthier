@@ -1,0 +1,63 @@
+name: Build Aurelia Luthier VST3 + AU (Windows + macOS El Capitan)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: ${{ runner.os }}-juce-8.0.4-${{ hashFiles('CMakeLists.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-juce-8.0.4-
+
+      - name: Configure CMake
+        run: cmake -B build
+
+      - name: Build VST3
+        run: cmake --build build --config Release --target AureliaLuthier_VST3 --parallel
+
+      - name: Upload Windows VST3 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AureliaLuthier-VST3-Windows
+          path: build/AureliaLuthier_artefacts/Release/VST3/
+
+  build-macos-elcapitan:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: ${{ runner.os }}-juce-8.0.4-${{ hashFiles('CMakeLists.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-juce-8.0.4-
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_OSX_DEPLOYMENT_TARGET=10.11 -DCMAKE_OSX_ARCHITECTURES=x86_64
+
+      - name: Build VST3 and AU
+        run: cmake --build build --config Release --target AureliaLuthier_VST3 AureliaLuthier_AU --parallel
+
+      - name: Upload macOS El Capitan VST3 + AU Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AureliaLuthier-VST3-AU-macOS-ElCapitan
+          path: |
+            build/**/VST3/
+            build/**/AU/
