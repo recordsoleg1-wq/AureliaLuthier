@@ -88,7 +88,7 @@ private:
         juce::TextButton { "ROSEWOOD" }, juce::TextButton { "SPRUCE" }
     };
 
-    // Блок 3: Бридж и струны (включая NYLON)
+    // Блок 3: Бридж, струны (включая NYLON) + 4 кнопки характера (FAT, GLASS, MODERN, VINTAGE)
     std::array<juce::TextButton, 4> bridgeBtns {
         juce::TextButton { "JAZZ TRAPEZE" }, juce::TextButton { "STRING-THRU (TELE)" },
         juce::TextButton { "TREMOLO STEEL" }, juce::TextButton { "ACOUSTIC PIN" }
@@ -98,8 +98,12 @@ private:
         juce::TextButton { "FLATWOUND" }, juce::TextButton { "BRONZE" },
         juce::TextButton { "NYLON (CLASSICAL)" }
     };
+    std::array<juce::TextButton, 4> charBtns {
+        juce::TextButton { "FAT" }, juce::TextButton { "GLASS" },
+        juce::TextButton { "MODERN" }, juce::TextButton { "VINTAGE" }
+    };
 
-    // Центр: 3 слота датчиков, горизонтальный 5-позиционник, 2 ручки на деке (VOL и TONE)
+    // Центр: 3 слота датчиков, горизонтальный 5-позиционник, 2 полноразмерные ручки на деке (VOL и TONE)
     juce::ComboBox neckPickupBox;
     juce::ComboBox midPickupBox;
     juce::ComboBox bridgePickupBox;
@@ -110,7 +114,7 @@ private:
     juce::Slider volSlider;
     juce::Slider toneSlider;
 
-    // Блок 4: Физика струны и динамика (7 ручек в ряд)
+    // Блок 4: Физика струны, динамика и стереобаза (8 ручек в 2 ряда по 4)
     juce::Slider inputSlider;
     juce::Slider gateSlider;
     juce::Slider gaugeSlider;
@@ -118,6 +122,7 @@ private:
     juce::Slider sustainSlider;
     juce::Slider woodSlider;
     juce::Slider octaverSlider;
+    juce::Slider stereoSlider;
 
     // Блок 5: 5-полосный выходной эквалайзер
     juce::Slider eq80Slider;
@@ -128,7 +133,7 @@ private:
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     std::unique_ptr<SliderAttachment> volAtt, toneAtt;
-    std::unique_ptr<SliderAttachment> inputAtt, gateAtt, gaugeAtt, attackAtt, sustainAtt, woodAtt, octaverAtt;
+    std::unique_ptr<SliderAttachment> inputAtt, gateAtt, gaugeAtt, attackAtt, sustainAtt, woodAtt, octaverAtt, stereoAtt;
     std::unique_ptr<SliderAttachment> eq80Att, eq240Att, eq850Att, eq2500Att, eq6500Att;
 
     void drawTripleGoldFrame (juce::Graphics& g, juce::Rectangle<float> area);
