@@ -77,8 +77,8 @@ private:
     std::array<float, kNumBands> accumulatedEnergy {};
     std::array<float, kNumBands> appliedBandGainDb {};
     std::array<float, kNumBands> targetWoodCurveDb {};
+    std::array<bool, kNumBands>  bandActive {}; // Умный байпас полос < 0.15 дБ для экономии CPU
 
-    // Векторная блочная обработка 64 полос ERB (Stereo)
     using IIRFilter = juce::dsp::IIR::Filter<float>;
     using IIRCoeffs = juce::dsp::IIR::Coefficients<float>;
     std::array<std::array<IIRFilter, kNumBands>, 2> erbFilters;
@@ -99,11 +99,18 @@ private:
     float lastToneVal = -999.0f;
     float lastEq80 = -999.0f, lastEq240 = -999.0f, lastEq850 = -999.0f, lastEq2500 = -999.0f, lastEq6500 = -999.0f;
 
-    // Модальные резонаторы породы дерева (4 резонанса деки)
+    // Модальные резонаторы породы дерева (4 резонанса деки) + Акустический резонанс голосника
     std::array<std::array<IIRFilter, kNumModalResonators>, 2> woodModalFilters;
+    std::array<IIRFilter, 2> acousticBodyHelmholtz;
+    std::array<IIRFilter, 2> acousticBoxScoop;
     int lastWoodConfigHash = -1;
 
-    // Состояние анализатора (порционный подсчёт по 16 полос за блок)
+    // Стерео-расширение и микро-дисперсия L/R
+    std::array<IIRFilter, 2> stereoAllpass1;
+    std::array<IIRFilter, 2> stereoAllpass2;
+    std::array<IIRFilter, 2> stereoSideHpf;
+
+    // Состояние анализатора
     std::atomic<bool> analyzingActive { false };
     std::atomic<float> analyzeProgress { 0.0f };
     std::atomic<int> freezeStage { 0 };
@@ -120,7 +127,6 @@ private:
     // Двухконтурный шейпер атаки и сустейна
     std::array<float, 2> fastEnv { 0.0f, 0.0f };
     std::array<float, 2> slowEnv { 0.0f, 0.0f };
-    std::array<float, 2> optoSustainEnv { 0.0f, 0.0f };
 
     // Zero-Latency Октавер / Бас-конвертер (-1 OCT)
     std::array<IIRFilter, 2> octTrackerFilter;
