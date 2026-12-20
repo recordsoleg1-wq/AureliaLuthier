@@ -6,7 +6,7 @@ void LuthierLookAndFeel::drawRotarySlider (juce::Graphics& g,
                                            float sliderPosProportional,
                                            float rotaryStartAngle,
                                            float rotaryEndAngle,
-                                           juce::Slider& slider)
+                                           juce::Slider&)
 {
     const auto bounds = juce::Rectangle<float> (static_cast<float> (x), static_cast<float> (y),
                                                 static_cast<float> (width), static_cast<float> (height));
@@ -70,7 +70,7 @@ AureliaLuthierAudioProcessorEditor::AureliaLuthierAudioProcessorEditor (AureliaL
 {
     setLookAndFeel (&lookAndFeel);
 
-    auto setupBtn = [this] (juce::TextButton& b, float fontSize = 10.5f)
+    auto setupBtn = [this] (juce::TextButton& b)
     {
         b.setColour (juce::TextButton::textColourOffId, juce::Colour (0xff121215));
         b.setColour (juce::TextButton::textColourOnId,  juce::Colours::white);
@@ -129,9 +129,9 @@ AureliaLuthierAudioProcessorEditor::AureliaLuthierAudioProcessorEditor (AureliaL
             refreshPresetCombo();
     };
 
-    for (int i = 0; i < 4; ++i) { setupBtn (jointBtns[i]);  jointBtns[i].onClick  = [this, i] { setIntParam ("neck_joint", i); }; }
+    for (int i = 0; i < 4; ++i) { setupBtn (jointBtns[i]);    jointBtns[i].onClick    = [this, i] { setIntParam ("neck_joint", i); }; }
     for (int i = 0; i < 2; ++i) { setupBtn (neckWoodBtns[i]); neckWoodBtns[i].onClick = [this, i] { setIntParam ("neck_wood", i); }; }
-    for (int i = 0; i < 2; ++i) { setupBtn (boardBtns[i]);  boardBtns[i].onClick  = [this, i] { setIntParam ("fretboard", i); }; }
+    for (int i = 0; i < 2; ++i) { setupBtn (boardBtns[i]);    boardBtns[i].onClick    = [this, i] { setIntParam ("fretboard", i); }; }
 
     for (int i = 0; i < 4; ++i) { setupBtn (shapeBtns[i]);    shapeBtns[i].onClick    = [this, i] { setIntParam ("body_shape", i); }; }
     for (int i = 0; i < 3; ++i) { setupBtn (sizeBtns[i]);     sizeBtns[i].onClick     = [this, i] { setIntParam ("body_size", i); }; }
@@ -139,6 +139,13 @@ AureliaLuthierAudioProcessorEditor::AureliaLuthierAudioProcessorEditor (AureliaL
 
     for (int i = 0; i < 4; ++i) { setupBtn (bridgeBtns[i]); bridgeBtns[i].onClick = [this, i] { setIntParam ("bridge_type", i); }; }
     for (int i = 0; i < 5; ++i) { setupBtn (stringBtns[i]); stringBtns[i].onClick = [this, i] { setIntParam ("string_type", i); }; }
+
+    const char* charIds[4] = { "char_fat", "char_glass", "char_modern", "char_vintage" };
+    for (int i = 0; i < 4; ++i)
+    {
+        setupBtn (charBtns[i]);
+        charBtns[i].onClick = [this, id = charIds[i]] { toggleBoolParam (id); };
+    }
 
     auto setupPickupBox = [this] (juce::ComboBox& cb, const juce::String& paramID)
     {
@@ -185,6 +192,7 @@ AureliaLuthierAudioProcessorEditor::AureliaLuthierAudioProcessorEditor (AureliaL
     setupKnob (sustainSlider, 35.0);
     setupKnob (woodSlider, 50.0);
     setupKnob (octaverSlider, 0.0);
+    setupKnob (stereoSlider, 35.0);
     setupKnob (eq80Slider, 0.0);
     setupKnob (eq240Slider, 0.0);
     setupKnob (eq850Slider, 0.0);
@@ -200,6 +208,7 @@ AureliaLuthierAudioProcessorEditor::AureliaLuthierAudioProcessorEditor (AureliaL
     sustainAtt = std::make_unique<SliderAttachment> (audioProcessor.apvts, "sustain_pct", sustainSlider);
     woodAtt    = std::make_unique<SliderAttachment> (audioProcessor.apvts, "wood_pct", woodSlider);
     octaverAtt = std::make_unique<SliderAttachment> (audioProcessor.apvts, "octaver_pct", octaverSlider);
+    stereoAtt  = std::make_unique<SliderAttachment> (audioProcessor.apvts, "stereo_width", stereoSlider);
 
     eq80Att   = std::make_unique<SliderAttachment> (audioProcessor.apvts, "eq_80", eq80Slider);
     eq240Att  = std::make_unique<SliderAttachment> (audioProcessor.apvts, "eq_240", eq240Slider);
@@ -277,6 +286,10 @@ void AureliaLuthierAudioProcessorEditor::syncUiFromParameters()
     electricBtn.setToggleState (audioProcessor.apvts.getRawParameterValue ("layer_electric")->load() > 0.5f, juce::dontSendNotification);
     bassBtn.setToggleState     (audioProcessor.apvts.getRawParameterValue ("layer_bass")->load() > 0.5f, juce::dontSendNotification);
 
+    const char* charIds[4] = { "char_fat", "char_glass", "char_modern", "char_vintage" };
+    for (int i = 0; i < 4; ++i)
+        charBtns[i].setToggleState (audioProcessor.apvts.getRawParameterValue (charIds[i])->load() > 0.5f, juce::dontSendNotification);
+
     const int joint   = static_cast<int> (audioProcessor.apvts.getRawParameterValue ("neck_joint")->load());
     const int nWood   = static_cast<int> (audioProcessor.apvts.getRawParameterValue ("neck_wood")->load());
     const int board   = static_cast<int> (audioProcessor.apvts.getRawParameterValue ("fretboard")->load());
@@ -338,58 +351,47 @@ void AureliaLuthierAudioProcessorEditor::drawGuitarVisual (juce::Graphics& g, ju
     const int strType = static_cast<int> (audioProcessor.apvts.getRawParameterValue ("string_type")->load());
     const float gauge = audioProcessor.apvts.getRawParameterValue ("gauge_val")->load();
 
-    juce::Colour woodCol (0xff4A1F14); // Mahogany
-    if (bWood == 1) woodCol = juce::Colour (0xff7A5226); // Maple
-    if (bWood == 2) woodCol = juce::Colour (0xff2D1612); // Rosewood
-    if (bWood == 3) woodCol = juce::Colour (0xff8A6838); // Spruce
+    juce::Colour woodCol (0xff4A1F14);
+    if (bWood == 1) woodCol = juce::Colour (0xff7A5226);
+    if (bWood == 2) woodCol = juce::Colour (0xff2D1612);
+    if (bWood == 3) woodCol = juce::Colour (0xff8A6838);
 
-    // Голова грифа (чистая) и гриф
-    const float cy = area.getY() + 132.0f;
-    g.setColour (juce::Colour (0xff2A1810));
-    g.fillRoundedRectangle (area.getX() + 14.0f, cy - 20.0f, 62.0f, 40.0f, 10.0f);
-    g.setColour (juce::Colour (0xffC9A43B));
-    g.drawRoundedRectangle (area.getX() + 14.0f, cy - 20.0f, 62.0f, 40.0f, 10.0f, 1.5f);
-
-    g.setColour (juce::Colour (0xff3D2418));
-    g.fillRect (area.getX() + 76.0f, cy - 12.0f, 128.0f, 24.0f);
-    g.setColour (juce::Colour (0xff9E7B2F));
-    g.drawRect (area.getX() + 76.0f, cy - 12.0f, 128.0f, 24.0f, 1.2f);
-
-    // Дека гитары
-    const auto bodyRect = juce::Rectangle<float> (area.getX() + 196.0f, cy - 118.0f, 286.0f, 236.0f);
+    const auto bodyRect = area.reduced (18.0f, 18.0f).withTrimmedBottom (26.0f);
     g.setColour (woodCol);
-    g.fillRoundedRectangle (bodyRect, 54.0f);
+    g.fillRoundedRectangle (bodyRect, 44.0f);
     g.setColour (juce::Colour (0xffE5C365));
-    g.drawRoundedRectangle (bodyRect, 54.0f, 2.0f);
+    g.drawRoundedRectangle (bodyRect, 44.0f, 2.2f);
 
-    // Пикгард
     const auto pgRect = bodyRect.reduced (22.0f, 18.0f);
     g.setColour (juce::Colour (0xff131720));
-    g.fillRoundedRectangle (pgRect, 34.0f);
+    g.fillRoundedRectangle (pgRect, 28.0f);
     g.setColour (juce::Colour (0xff8C6D27));
-    g.drawRoundedRectangle (pgRect, 34.0f, 1.1f);
-
-    // 6 струн (меняют толщину от GAUGE и цвет для NYLON)
-    const float strThick = 0.8f + ((gauge - 9.0f) / 6.0f) * 1.1f;
-    g.setColour (strType == 4 ? juce::Colour (0xffF5C96B) : juce::Colour (0xffE6E2D6).withAlpha (0.75f));
+    g.drawRoundedRectangle (pgRect, 28.0f, 1.2f);
+    // 6 струн через деку (меняют толщину от GAUGE и цвет для NYLON)
+    const float strThick = 0.9f + ((gauge - 9.0f) / 6.0f) * 1.2f;
+    g.setColour (strType == 4 ? juce::Colour (0xffF5C96B) : juce::Colour (0xffE6E2D6).withAlpha (0.72f));
     for (int s = 0; s < 6; ++s)
     {
-        const float sy = cy - 9.0f + static_cast<float> (s) * 3.6f;
-        g.drawLine (area.getX() + 26.0f, sy, bodyRect.getRight() - 26.0f, sy, strThick);
+        const float sy = bodyRect.getY() + 34.0f + static_cast<float> (s) * 4.5f;
+        g.drawLine (bodyRect.getX() + 24.0f, sy, bodyRect.getRight() - 24.0f, sy, strThick);
     }
 
     // Подписи над 3 слотами датчиков
-    g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
+    g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
     g.setColour (juce::Colour (0xffE5C365));
-    g.drawText ("NECK",   neckPickupBox.getX(),   neckPickupBox.getY() - 14,   neckPickupBox.getWidth(),   13, juce::Justification::centred, false);
-    g.drawText ("MIDDLE", midPickupBox.getX(),    midPickupBox.getY() - 14,    midPickupBox.getWidth(),    13, juce::Justification::centred, false);
-    g.drawText ("BRIDGE", bridgePickupBox.getX(), bridgePickupBox.getY() - 14, bridgePickupBox.getWidth(), 13, juce::Justification::centred, false);
+    g.drawText ("NECK SLOT",   neckPickupBox.getX() - 4,   neckPickupBox.getY() - 16,   neckPickupBox.getWidth() + 8,   14, juce::Justification::centred, false);
+    g.drawText ("MIDDLE SLOT", midPickupBox.getX() - 4,    midPickupBox.getY() - 16,    midPickupBox.getWidth() + 8,    14, juce::Justification::centred, false);
+    g.drawText ("BRIDGE SLOT", bridgePickupBox.getX() - 4, bridgePickupBox.getY() - 16, bridgePickupBox.getWidth() + 8, 14, juce::Justification::centred, false);
 
-    // Подписи 2 ручек на деке (VOL и TONE)
-    g.drawText ("VOL",  volSlider.getX(),  volSlider.getBottom() + 1,  volSlider.getWidth(),  13, juce::Justification::centred, false);
-    g.drawText ("TONE", toneSlider.getX(), toneSlider.getBottom() + 1, toneSlider.getWidth(), 13, juce::Justification::centred, false);
+    // Подпись над 5-позиционником
+    g.drawText ("5-WAY PICKUP SELECTOR", switchBtns[0].getX(), switchBtns[0].getY() - 16,
+                switchBtns[4].getRight() - switchBtns[0].getX(), 14, juce::Justification::centred, false);
 
-    // Строка статуса активной конфигурации внизу гитары
+    // Подписи полноразмерных ручек VOL и TONE на деке
+    g.drawText ("VOL",  volSlider.getX() - 4,  volSlider.getBottom() + 2,  volSlider.getWidth() + 8,  14, juce::Justification::centred, false);
+    g.drawText ("TONE", toneSlider.getX() - 4, toneSlider.getBottom() + 2, toneSlider.getWidth() + 8, 14, juce::Justification::centred, false);
+
+    // Строка статуса активной конфигурации внизу деки
     const bool ac = audioProcessor.apvts.getRawParameterValue ("layer_acoustic")->load() > 0.5f;
     const bool el = audioProcessor.apvts.getRawParameterValue ("layer_electric")->load() > 0.5f;
     const bool ba = audioProcessor.apvts.getRawParameterValue ("layer_bass")->load() > 0.5f;
@@ -402,7 +404,7 @@ void AureliaLuthierAudioProcessorEditor::drawGuitarVisual (juce::Graphics& g, ju
     const int sw = static_cast<int> (audioProcessor.apvts.getRawParameterValue ("pickup_switch")->load());
     const juce::String statusText = "LAYERS: " + layerStr + "  |  5-WAY POS: " + juce::String (sw) + "  |  GAUGE: ." + juce::String (gauge, 1);
 
-    const auto statusRect = juce::Rectangle<float> (area.getX() + 12.0f, area.getBottom() - 28.0f, area.getWidth() - 24.0f, 20.0f);
+    const auto statusRect = juce::Rectangle<float> (area.getX() + 14.0f, area.getBottom() - 28.0f, area.getWidth() - 28.0f, 20.0f);
     g.setColour (juce::Colour (0xff07090E));
     g.fillRoundedRectangle (statusRect, 4.0f);
     g.setColour (juce::Colour (0xff4A3812));
@@ -423,7 +425,7 @@ void AureliaLuthierAudioProcessorEditor::paint (juce::Graphics& g)
 
     drawTripleGoldFrame (g, bounds);
 
-    // Логотип на бэкграунде по центру с яркой золотой подписью OLGERT PLUGIN
+    // Логотип на бэкграунде по центру
     g.setFont (juce::FontOptions ("Georgia", 23.0f, juce::Font::bold));
     g.setColour (juce::Colour (0xffE5C365));
     g.drawText ("AURELIA LUTHIER", 300, 56, 440, 26, juce::Justification::centred, false);
@@ -436,11 +438,11 @@ void AureliaLuthierAudioProcessorEditor::paint (juce::Graphics& g)
     drawSectionBox (g, { 26.0f, 106.0f, 240.0f, 166.0f }, "1. NECK & FRETBOARD");
     drawSectionBox (g, { 26.0f, 280.0f, 240.0f, 212.0f }, "2. BODY CONSTRUCTION");
     drawGuitarVisual (g, { 276.0f, 106.0f, 488.0f, 386.0f });
-    drawSectionBox (g, { 774.0f, 106.0f, 240.0f, 386.0f }, "3. BRIDGE & STRINGS");
-    drawSectionBox (g, { 26.0f, 502.0f, 610.0f, 212.0f }, "4. STRING PHYSICS & DYNAMICS");
+    drawSectionBox (g, { 774.0f, 106.0f, 240.0f, 386.0f }, "3. BRIDGE, STRINGS & TONE");
+    drawSectionBox (g, { 26.0f, 502.0f, 610.0f, 212.0f }, "4. STRING PHYSICS, DYNAMICS & STEREO");
     drawSectionBox (g, { 646.0f, 502.0f, 368.0f, 212.0f }, "5. OUTPUT 5-BAND EQ");
 
-    // Подписи подкрутилок Блока 4 (7 ручек)
+    // Подписи крутилок Блока 4 (8 ручек в 2 ряда по 4)
     g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
     g.setColour (juce::Colour (0xffF2EFE9));
     auto drawKnobLabel = [&] (juce::Slider& s, const juce::String& name, const juce::String& sub)
@@ -456,8 +458,9 @@ void AureliaLuthierAudioProcessorEditor::paint (juce::Graphics& g)
     drawKnobLabel (gaugeSlider,   "GAUGE",   ".009-.015");
     drawKnobLabel (attackSlider,  "ATTACK",  "TRANSIENT");
     drawKnobLabel (sustainSlider, "SUSTAIN", "ENVELOPE");
-    drawKnobLabel (woodSlider,    "WOOD",    "OVERTONE");
+    drawKnobLabel (woodSlider,    "WOOD",    "OVERTONE x2");
     drawKnobLabel (octaverSlider, "OCTAVER", "-1 OCT");
+    drawKnobLabel (stereoSlider,  "STEREO",  "WIDE BASE");
 
     // Подписи 5-полосного выходного EQ
     drawKnobLabel (eq80Slider,   "80 Hz",   "SUB/LOW");
@@ -498,34 +501,38 @@ void AureliaLuthierAudioProcessorEditor::resized()
     for (int i = 0; i < 4; ++i)
         bodyWoodBtns[i].setBounds (36 + (i % 2) * 112, 408 + (i / 2) * 26, 106, 21);
 
-    // Блок 3: Бридж и струны (включая NYLON)
+    // Блок 3: Бридж, струны (включая NYLON) + 4 кнопки характера (FAT, GLASS, MODERN, VINTAGE)
     for (int i = 0; i < 4; ++i)
-        bridgeBtns[i].setBounds (786, 138 + i * 28, 216, 23);
+        bridgeBtns[i].setBounds (786, 136 + i * 26, 216, 22);
     for (int i = 0; i < 4; ++i)
-        stringBtns[i].setBounds (786 + (i % 2) * 110, 266 + (i / 2) * 28, 106, 23);
-    stringBtns[4].setBounds (786, 322, 216, 24); // NYLON (CLASSICAL)
+        stringBtns[i].setBounds (786 + (i % 2) * 110, 250 + (i / 2) * 26, 106, 22);
+    stringBtns[4].setBounds (786, 302, 216, 23); // NYLON (CLASSICAL)
 
-    // Центр: 3 слота датчиков, горизонтальный 5-позиционник, 2 ручки на деке (VOL и TONE)
-    neckPickupBox.setBounds   (502, 184, 72, 24);
-    midPickupBox.setBounds    (582, 184, 72, 24);
-    bridgePickupBox.setBounds (662, 184, 72, 24);
+    for (int i = 0; i < 4; ++i)
+        charBtns[i].setBounds (786 + (i % 2) * 110, 344 + (i / 2) * 28, 106, 24);
+
+    // Центр: 3 слота датчиков, крупный горизонтальный 5-позиционник, 2 полноразмерные ручки (44x44) VOL и TONE
+    neckPickupBox.setBounds   (338, 186, 104, 26);
+    midPickupBox.setBounds    (468, 186, 104, 26);
+    bridgePickupBox.setBounds (598, 186, 104, 26);
 
     for (int i = 0; i < 5; ++i)
-        switchBtns[i].setBounds (504 + i * 32, 268, 26, 26);
+        switchBtns[i].setBounds (338 + i * 36, 282, 30, 30);
 
-    volSlider.setBounds  (674, 262, 34, 34);
-    toneSlider.setBounds (714, 262, 34, 34);
+    volSlider.setBounds  (568, 274, 44, 44);
+    toneSlider.setBounds (644, 274, 44, 44);
 
-    // Блок 4: 7 ручек физики и динамики (в два аккуратных ряда внутри блока)
+    // Блок 4: 8 ручек физики, динамики и стереобазы (2 ряда по 4)
     const int kSize = 44;
     inputSlider.setBounds   (68,  536, kSize, kSize);
     gateSlider.setBounds    (216, 536, kSize, kSize);
     gaugeSlider.setBounds   (364, 536, kSize, kSize);
     attackSlider.setBounds  (512, 536, kSize, kSize);
 
-    sustainSlider.setBounds (142, 626, kSize, kSize);
-    woodSlider.setBounds    (290, 626, kSize, kSize);
-    octaverSlider.setBounds (438, 626, kSize, kSize);
+    sustainSlider.setBounds (68,  626, kSize, kSize);
+    woodSlider.setBounds    (216, 626, kSize, kSize);
+    octaverSlider.setBounds (364, 626, kSize, kSize);
+    stereoSlider.setBounds  (512, 626, kSize, kSize);
 
     // Блок 5: 5-полосный выходной EQ
     const int eqSize = 44;
